@@ -102,6 +102,11 @@ label.f{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
 .stat b{display:block;font-family:var(--num);font-size:34px;line-height:1.05}
 .stat span{font-size:13px;color:var(--mute)}
+/* info canned */
+.it{grid-template-columns:minmax(0,1fr) auto}.it .bodyc{grid-column:1/-1}
+.cans{margin-bottom:8px}.it .note{margin-top:2px}.sub{font-size:13px;font-weight:700;color:var(--mute);margin:10px 0 6px}
+.hp{border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--card2)}.hp.stop{border-left-color:var(--stop)}.hp.pend{border-left-color:var(--mute)}.hp .note{margin-top:8px}
+@media(max-width:600px){.it{grid-template-columns:minmax(0,1fr)}}
 /* crew */
 .mem{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:14px;margin-bottom:12px;border-left:6px solid var(--line)}
 .mem.ok{border-left-color:var(--go)}.mem.bad{border-left-color:var(--stop);background:var(--stopBg)}.mem.warn{border-left-color:var(--warn)}.mem.rep{opacity:.55}
@@ -193,7 +198,7 @@ canvas.pad{width:100%;height:180px;background:#fff;border-radius:12px;border:2px
 body.focus .focusx{display:inline-flex}body.focus [data-a=focus]{visibility:hidden}
 @media(max-width:760px){
  .body{grid-template-columns:minmax(0,1fr)}
- #nav{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;z-index:25;border-right:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ #nav{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;z-index:25;border-right:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
  #nav button{flex-direction:column;gap:2px;min-height:54px;padding:4px 2px;margin:0;text-align:center;position:relative}
  #nav button .lb{font-size:12px}#nav button .lb small{display:none}
  #nav .bdg{position:absolute;top:2px;right:4px;font-size:12px;min-width:0;padding:0 5px}
@@ -227,33 +232,30 @@ const IDB={db:null,open(){return new Promise(r=>{try{const q=indexedDB.open('ste
 const cuse=n=>(window.claude&&typeof window.claude.use==='function')?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 
 /* ---------- 內容（取自 PTP 01/02/03） ---------- */
+const MEM=['鋼柱','主樑','次樑','斜撐','檁條','鋼梯','平台鋼構','管架鋼構','樓承板'];
+const MEMK={'鋼柱':/鋼柱|主柱/,'主樑':/主樑|主梁|大樑/,'次樑':/次樑|次梁|小樑/,'斜撐':/斜撐/,'檁條':/檁條|C型鋼/,'鋼梯':/鋼梯/,'平台鋼構':/平台/,'管架鋼構':/管架/,'樓承板':/樓承板|鋼承板/};
+const WT=['1 t 以下','1–3 t','3–5 t','5–8 t','8–12 t','12 t 以上'];
+const LEN=['6 m 以下','6–9 m','9–12 m','12–15 m','15 m 以上'];
+const uniq=a=>a.filter((x,i)=>x&&a.indexOf(x)===i);
+const pday=p=>p.permit&&p.permit.start?p.permit.start.replace(/-/g,'/'):ymd();
 const INFO=[
-{t:'一、基本資訊',items:[
- {k:'date',l:'作業日期／時段',h:'例：2026/11/27 08:00–17:00'},
- {k:'contractor',l:'承攬商／班組名稱',h:'實際進場施作之鋼構承攬商與班組編號'},
- {k:'loc',l:'作業位置（樓層／柱位）',h:'例：FAB 3F / Grid C4–D6、柱位編號'},
- {k:'member',l:'吊裝構件與最大規格',h:'構件類型（主柱/主樑/次樑/斜撐）、單件最大重量 (t) 與長度 (m)'},
- {k:'wind',l:'現場實測風速 (m/s)',h:'填純數值；≥ 10 m/s 強制停工（或依原廠手冊取嚴者）',type:'wind'},
- {k:'change',l:'當日變更點',h:'強制檢視：新進人員、吊車移位、新增障礙物、鄰近新工種進場',type:'chips',opts:['無變更','新進人員','吊車移位','新增障礙物','鄰近新工種進場','構件規格變更']}]},
-{t:'二、人員與通訊',items:[
- {k:'foreman',l:'現場領班',h:'主持 PTP、確認全員身心狀態、緊急應變總指揮'},
- {k:'operator',l:'吊車操作手',h:'姓名（證照與機具檢點由 CraneCheck 另行卡控）'},
- {k:'signal',l:'專責指揮手／吊掛手',h:'明確區分指揮手與吊掛手，嚴禁無專責指揮手即起吊'},
- {k:'traffic',l:'地面管制員／交通指揮',h:'管制區淨空，禁止非相關人員穿越吊物下方'},
- {k:'radio',l:'專用無線電頻道與通訊方式',h:'獨立頻道 (CH__)，盲區中繼指揮方式及統一手勢/哨音'},
- {k:'stopwork',l:'停工權宣達',h:'已向全員宣達：任一成員發現異常皆可直接喊停作業'}]},
-{t:'三、場地與混同作業',items:[
- {k:'crane',l:'吊車架設與地質確認',h:'外伸撐座下方無地下管線/空洞/軟弱土層，墊板到位、迴轉半徑淨空'},
- {k:'obstacle',l:'空間障礙物盤點',h:'既有鋼構、高壓電線、鷹架、管線及鄰近塔吊防碰撞交會區'},
- {k:'simops',l:'上下層與周邊混同作業',h:'吊掛路徑正下方及緩衝區是否有其他工種，確認錯開或淨空'},
- {k:'barrier',l:'管制區實體圍設',h:'實體圍籬、警示帶與出入口管制點已佈設完成'}]},
-{t:'四、PPE 與防墜',items:[
- {k:'fall',l:'防墜系統與具體掛點位置',h:'雙大鉤安全帶、防墜器、水平母索/鋼樑夾具之具體掛點（高於腰部或符合淨空距離）'},
- {k:'ppe',l:'基本個人防護具 (PPE)',h:'附下顎帶安全帽、防割/防衝擊手套、護目鏡、鋼頭防滑安全鞋'},
- {k:'drop',l:'防高空落物裝備',h:'手工具均繫防墜繩、螺栓置於專用防漏工具袋'}]},
-{t:'五、緊急應變',items:[
- {k:'rescue',l:'高空懸吊救援方案',h:'待命高空車/救援爬梯/緩降組停放位置，目標 10–15 分鐘內完成救援'},
- {k:'emerg',l:'緊急聯絡專線與集合點',h:'工地應變中心專線、急救箱/擔架位置、緊急集合點與救護車動線'}]}];
+{t:'一、基本資訊與人員通訊',items:[
+ {k:'date',l:'作業日期／時段',h:'由許可單帶入，可點選時段',t:'one',o:p=>{const d=pday(p);return[`${d} 08:00–17:00`,`${d} 08:00–12:00`,`${d} 13:00–17:00`,`${d} 17:00–22:00（夜間）`]}},
+ {k:'contractor',l:'承攬商／班組',h:'由許可單帶入',t:'one',o:p=>p.permit?uniq([p.permit.main,p.permit.sub,uniq([p.permit.main,p.permit.sub]).join(' / ')]):[]},
+ {k:'loc',l:'作業位置（樓層／柱位）',h:'由許可單帶入',t:'one',o:p=>p.permit?[p.permit.area.split('\n')[0].replace(/\.$/,'')]:[]},
+ {k:'member',l:'吊裝構件與最大規格',h:'點選構件類型、最大重量與最大長度；沒有合適的再自行填寫',t:'spec'},
+ {k:'change',l:'當日變更點',h:'新進人員、吊車移位、新增障礙物或鄰近新工種進場',t:'change',o:['無變更','新進人員','吊車移位','新增障礙物','鄰近新工種進場','構件規格變更']},
+ {k:'crew',l:'人員安排',h:'各角色到位、職責已說明',t:'crew',o:['人員已到齊、各就各位','職責分工已說明','停工權已向全員宣達','新進人員已指派老手帶班']},
+ {k:'comm',l:'通訊',h:'無線電與指揮訊號正常',t:'multi',o:['無線電專用頻道測試正常','盲區已安排中繼指揮','手勢／哨音已統一']},
+ {k:'health',l:'身心狀態（負面表列）',h:'只列出需觀察或評估的人',t:'health'}]},
+{t:'二、場地、混同作業與防護',items:[
+ {k:'site',l:'場地與吊車架設',h:'架設穩固、地面承載、迴轉範圍與障礙物',t:'multi',o:['吊車架設穩固、撐座墊板到位','地面承載及地下管線已確認','迴轉範圍無障礙物','與高壓電線保持安全距離']},
+ {k:'simops',l:'混同作業與管制區',h:'周邊工種協調、管制區圍設',t:'multi',o:['周邊工種已協調錯開／淨空','管制區已實體圍設','吊物下方禁止人員穿越']},
+ {k:'protect',l:'防墜與防護具',h:'防墜掛點、個人防護具、防落物',t:'multi',o:['防墜掛點已確認、全程 100% 掛鉤','PPE 已檢查（下顎帶、手套、安全鞋）','工具繫繩、螺栓防漏袋已備妥']}]},
+{t:'三、緊急應變',items:[
+ {k:'rescue',l:'高空懸吊救援方案',h:'目標 10–15 分鐘內完成救援',t:'multi',o:['高空作業車待命','救援爬梯／緩降組已備妥','救援人員與分工已指定']},
+ {k:'emerg',l:'緊急聯絡專線與集合點',h:'應變專線、急救器材、集合點與救護車動線',t:'multi',o:['應變中心專線已告知','急救箱／擔架位置已確認','集合點與救護車動線已說明']}]}];
+const ITEMS=INFO.flatMap(s=>s.items);
 const ST=[['ok','已確認'],['pd','待確認'],['bad','異常需改善'],['na','不適用']];
 const STAGES=[
 {t:'地面卸料、堆置與翻轉',s:'卸料堆置',y:94,r:'吊掛手／領班',
@@ -280,14 +282,14 @@ const STAGES=[
  h:['夜間強風吹落未固定件','殘留料件與工具絆倒'],
  c:['確認當日所有已吊裝構件均達過夜結構穩定標準','地面剩餘鋼構妥善墊放並加設止滑固定','回收所有零散螺栓、鐵件與工具，恢復通道暢通'],
  q:[['收工前發現一支樑還沒鎖完？','不可留過夜未固定：回報領班，補足螺栓或加臨時斜撐後才收工。']]}];
-const HEALTH=[{k:'sleep',l:'睡眠充足（昨晚 ≥ 6 小時）'},{k:'alcohol',l:'無飲酒、無酒氣'},{k:'body',l:'無發燒、頭暈、胸悶等不適'},{k:'meds',l:'未服用會嗜睡的藥物'},{k:'mind',l:'情緒穩定、可專注作業'}];
-const FAT=['','精神很好','正常','有點累','很累','撐不住'];
+const ISSUES=['睡眠不足','疲勞／精神不佳','身體不適','血壓偏高','酒氣／宿醉','服用嗜睡藥物','情緒不穩','新進／不熟悉作業'];
+const DISP=[['待觀察（加強監看）','pd'],['調整為地面工作','na'],['停止作業・替換','bad']];
 const ROLES=['領班','吊車操作手','吊掛指揮手','吊掛手','高空接料工','地面交管人員','支援人員'];
 const TRIG=['變更吊裝區域','更換操作手/指揮手','風速超標/天候突變','新增周邊SIMOPS工種','發生虛驚事件(Near Miss)','其他變更'];
 const HZQ=['高壓電線','開口/臨邊未防護','地面軟弱/不平','人員穿越吊物下方','上下層交叉作業','既有結構碰撞','視線盲區','積水/濕滑','吊具異常'];
 const LV=['消除','替代','工程控制','管理控制','PPE'];
 const SEV={h:'高',m:'中',l:'低'};
-const TABS=[['info','基本資訊','介面管制'],['crew','人員身心','簽署確認'],['run','劇本排練','六階段'],['hz','危害標記','排除追蹤'],['go','放行','動態修訂']];
+const TABS=[['info','基本資訊','人員・介面'],['run','劇本排練','六階段'],['hz','危害標記','排除追蹤'],['go','放行','動態修訂']];
 const IC={
 info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg>',
 crew:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.8.7 3 2.4 3 5.2"/></svg>',
@@ -333,31 +335,40 @@ async function initCaps(){
  render()}
 
 /* ---------- 計算 ---------- */
-const windV=p=>{const v=parseFloat(p.info.wind.v);return isNaN(v)?null:v};
-function infoStats(p){let req=0,ok=0,bad=0;INFO.forEach(s=>s.items.forEach(it=>{req++;const x=p.info[it.k]||{};if(x.st==='ok'||x.st==='na')ok++;if(x.st==='bad')bad++}));return{req,ok,bad}}
-function pst(m){if(m.st==='rep')return'rep';const hv=HEALTH.map(h=>m.h[h.k]);
- if(hv.includes('ng'))return'bad';const bp=String(m.bp||'').split('/').map(Number);if(bp[0]>=160||bp[1]>=100)return'bad';
- if(parseFloat(m.alc)>0)return'bad';if(m.fat>=5)return'bad';if(hv.every(v=>v==='ok')&&m.fat)return m.fat>=4?'warn':'ok';return''}
-const active=p=>p.crew.filter(m=>m.name.trim()&&m.st!=='rep');
-function crewStats(p){const a=active(p);const r={n:a.length,ok:0,bad:0,warn:0,pd:0,sig:0};a.forEach(m=>{const s=pst(m);if(s==='ok')r.ok++;else if(s==='warn'){r.warn++;r.ok++}else if(s==='bad')r.bad++;else r.pd++;if(m.sig)r.sig++});return r}
-function gates(p){const i=infoStats(p),w=windV(p),c=crewStats(p),a=active(p);
- const key=['領班','吊車操作手','吊掛指揮手'].filter(r=>!a.some(m=>m.role===r));
- const vs=p.stages.filter(s=>s.st==='V').length;const hh=p.hz.filter(h=>h.sev==='h'&&h.status!=='done').length;
+function infoStats(p,ex){let req=0,ok=0,bad=0;ITEMS.forEach(it=>{if(ex&&it.k==='health')return;req++;const x=p.info[it.k]||{};if(x.st==='ok'||x.st==='na')ok++;if(x.st==='bad')bad++});return{req,ok,bad}}
+const hOK=p=>{const x=p.info.health;return x.st==='ok'&&x.list.every(m=>m.name.trim()&&m.disp)};
+function hSum(p){const x=p.info.health,hl=x.list;if(!hl.length)return x.st==='ok'?'全員身心狀態良好':'領班尚未確認';
+ return`列管 ${hl.length} 人：`+DISP.map(([d])=>{const n=hl.filter(m=>m.disp===d).length;return n?d.replace(/（.*/,'')+' '+n:''}).filter(Boolean).join('、')+(hl.some(m=>!m.disp)?'，尚有人未決定處置':'')}
+function gates(p){const i=infoStats(p,1),vs=p.stages.filter(s=>s.st==='V').length,hh=p.hz.filter(h=>h.sev==='h'&&h.status!=='done').length,stop=p.info.crew.sel.includes('停工權已向全員宣達');
  return[
- {ok:i.ok===i.req,t:'必檢項全部確認',d:`${i.ok}/${i.req} 項完成${i.bad?`，${i.bad} 項異常需改善`:''}`,tab:'info'},
- {ok:w!==null&&w<10,t:'風速低於停工紅線',d:w===null?'尚未輸入現場實測風速':`${w} m/s ${w>=10?'— 達 ≥10 m/s 強制停工':''}`,tab:'info'},
- {ok:(p.info.stopwork||{}).st==='ok',t:'停工權已宣達',d:'任一成員發現異常皆可直接喊停',tab:'info'},
- {ok:!key.length,t:'關鍵角色到位',d:key.length?'缺：'+key.join('、'):'領班、操作手、指揮手皆已登錄',tab:'crew'},
- {ok:c.n>0&&c.bad===0&&c.pd===0,t:'全員身心狀態正常',d:c.n?`${c.ok}/${c.n} 正常${c.bad?`，${c.bad} 人異常須替換`:''}${c.pd?`，${c.pd} 人未檢核`:''}`:'尚未登錄人員',tab:'crew'},
- {ok:c.n>0&&c.sig===c.n,t:'全員親自簽署',d:`${c.sig}/${c.n} 已簽`,tab:'crew'},
+ {ok:i.ok===i.req,t:'基本資訊與介面管制全部確認',d:`${i.ok}/${i.req} 項完成${i.bad?`，${i.bad} 項異常需改善`:''}`,tab:'info'},
+ {ok:hOK(p),t:'人員身心狀態已確認',d:hSum(p),tab:'info'},
+ {ok:stop,t:'停工權已宣達',d:stop?'任一成員發現異常皆可直接喊停':'請在「人員安排」點選「停工權已向全員宣達」',tab:'info'},
  {ok:vs===6,t:'六階段劇本皆已落實 (V)',d:`${vs}/6 階段${p.stages.some(s=>s.st==='X')?'，有階段未達標':''}`,tab:'run'},
  {ok:hh===0,t:'高風險危害已全數排除',d:hh?`${hh} 項高風險未排除`:`共標記 ${p.hz.length} 項，${p.hz.filter(h=>h.status!=='done').length} 項中低風險追蹤中`,tab:'hz'}]}
 function status(p){const g=gates(p),ok=g.every(x=>x.ok),n=g.filter(x=>x.ok).length;
  if(p.rel.state==='go')return ok?{k:'go',l:'已放行',c:'c-go'}:{k:'chg',l:'放行後條件變動',c:'c-warn'};
  if(p.rel.state==='pause')return{k:'pause',l:'暫停・重新評估',c:'c-stop'};
- if(windV(p)>=10)return{k:'wind',l:'風速停工',c:'c-stop'};
  return ok?{k:'ready',l:'可放行',c:'c-y'}:{k:'prep',l:`準備中 ${n}/${g.length}`,c:'c-mute',pct:n/g.length}}
 const pTitle=p=>p.info.loc.v||(p.permit&&p.permit.area.split('\n')[0])||'未命名吊裝作業';
+function val(p,it){const x=p.info[it.k]||{},j=a=>a.filter(Boolean).join('、');
+ if(it.t==='one')return x.v||'';
+ if(it.t==='spec')return[j(x.sel||[]),x.wt&&('最大重量 '+x.wt),x.len&&('最大長度 '+x.len),x.v].filter(Boolean).join('；');
+ if(it.t==='crew')return[x.fm&&('領班 '+x.fm),x.n&&('出勤 '+x.n+' 人'),j(x.sel||[]),x.v].filter(Boolean).join('；');
+ if(it.t==='health')return x.list.length?x.list.map(m=>`${m.name||'未填姓名'}${m.role?'（'+m.role+'）':''}：${m.issues.join('、')||'未勾選狀況'} → ${m.disp||'未決定處置'}${m.note?'，'+m.note:''}`).join('；'):hSum(p);
+ return[j(x.sel||[]),x.v].filter(Boolean).join('；')}
+function knownNames(p){const s=[];if(p.permit){s.push(...(p.permit.ops||[]),...(p.permit.sig||[]))}s.push(p.info.crew.fm);p.info.health.list.forEach(m=>s.push(m.name));p.stages.forEach(x=>s.push(...x.who));p.hz.forEach(h=>s.push(h.owner));(p.crew||[]).forEach(m=>s.push(m.name));return uniq(s.map(x=>String(x||'').trim()))}
+function norm(p){const o=p.info=p.info||{},g=k=>o[k]||{v:'',st:''};
+ if(o.foreman){const all=(...ks)=>ks.every(k=>g(k).st==='ok'||g(k).st==='na')?'ok':'',cat=(...ks)=>uniq(ks.map(k=>g(k).v)).join('；');
+  const chg=g('change').v;o.change={v:'',st:g('change').st,sel:chg?chg.split('、'):[]};
+  o.member={v:g('member').v,st:g('member').st,sel:[],wt:'',len:''};
+  o.crew={fm:g('foreman').v,n:'',v:cat('operator','signal','traffic'),st:all('foreman','operator','signal','traffic'),sel:g('stopwork').st==='ok'?['停工權已向全員宣達']:[]};
+  o.comm={v:g('radio').v,st:g('radio').st,sel:[]};o.site={v:cat('crane','obstacle'),st:all('crane','obstacle'),sel:[]};
+  o.simops={v:cat('simops','barrier'),st:all('simops','barrier'),sel:[]};o.protect={v:cat('fall','ppe','drop'),st:all('fall','ppe','drop'),sel:[]};
+  ['foreman','operator','signal','traffic','radio','stopwork','crane','obstacle','barrier','fall','ppe','drop','wind'].forEach(k=>delete o[k])}
+ ITEMS.forEach(it=>{const x=o[it.k]=o[it.k]||{};x.v=x.v||'';x.st=x.st||'';if(!Array.isArray(x.sel))x.sel=[];
+  if(it.t==='spec'){x.wt=x.wt||'';x.len=x.len||''}if(it.t==='crew'){x.fm=x.fm||'';x.n=x.n||''}if(it.t==='health'&&!Array.isArray(x.list))x.list=[]});
+ p.stages=p.stages||STAGES.map(()=>({chk:[],st:'',note:'',who:[]}));p.hz=p.hz||[];p.revs=p.revs||[];p.rel=p.rel||{state:'',at:0,by:'',sig:''};p._v=2;return p}
 
 /* ---------- CSV 許可單 ---------- */
 function parseCSV(t){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
@@ -380,35 +391,28 @@ function importCSV(text){const rows=parseCSV(text);if(rows.length<2){toast('檔�
  toast(`已匯入 ${list.length} 筆吊掛作業許可單`);permitSheet()}
 
 /* ---------- 建立 PTP ---------- */
-function newPTP(pm){const p={id:uid(),createdAt:Date.now(),updatedAt:Date.now(),permit:pm||null,info:{},crew:[],stages:STAGES.map(()=>({chk:[],st:'',note:'',who:[]})),hz:[],site:'',revs:[],rel:{state:'',at:0,by:'',sig:''}};
- INFO.forEach(s=>s.items.forEach(it=>p.info[it.k]={v:'',st:''}));
- p.info.date.v=ymd()+' 08:00–17:00';
- if(pm){p.info.contractor.v=[pm.main,pm.sub].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' / ');p.info.loc.v=pm.area.split('\n')[0].replace(/\.$/,'');
-  p.info.member.v=[pm.items,pm.wt&&('預計最大 '+pm.wt)].filter(Boolean).join('，');p.info.operator.v=pm.ops.join('、');p.info.signal.v=pm.sig.join('、');
-  if(pm.start)p.info.date.v=pm.start.replace(/-/g,'/')+' 08:00–17:00'}
- p.crew=['領班','吊車操作手','吊掛指揮手','吊掛手','吊掛手','高空接料工','高空接料工','地面交管人員'].map(r=>mem(r));
- if(pm){if(pm.ops[0])p.crew[1].name=pm.ops[0];if(pm.sig[0])p.crew[2].name=pm.sig[0]}
+function newPTP(pm){const p=norm({id:uid(),createdAt:Date.now(),updatedAt:Date.now(),permit:pm||null,info:{},stages:STAGES.map(()=>({chk:[],st:'',note:'',who:[]})),hz:[],site:'',revs:[],rel:{state:'',at:0,by:'',sig:''}});
+ const o=p.info;o.date.v=pday(p)+' 08:00–17:00';
+ if(pm){o.date.st='ok';o.contractor.v=uniq([pm.main,pm.sub]).join(' / ');o.contractor.st='ok';o.loc.v=pm.area.split('\n')[0].replace(/\.$/,'');o.loc.st='ok';
+  o.member.sel=MEM.filter(t=>MEMK[t].test(pm.content));if(pm.wt)o.member.wt=pm.wt.replace(' t',' t（許可單）')}
  S.ptps[p.id]=p;S.cur=p.id;S.tab='info';S.stage=0;closeSheet();touch(p,true);render();window.scrollTo(0,0)}
-const mem=r=>({id:uid(),role:r,name:'',isNew:false,h:{},fat:0,bp:'',alc:'',sig:'',sigAt:0,st:'',rep:''});
 
 /* ---------- 版面 ---------- */
 function refreshChrome(){renderTop();renderNav()}
-function render(){document.body.classList.toggle('home',!P());if(!P())S.cur=null;refreshChrome();
+function render(){Object.values(S.ptps).forEach(norm);document.body.classList.toggle('home',!P());if(!P())S.cur=null;refreshChrome();
  const m=$('#main'),y=window.scrollY;
- m.innerHTML=!P()?vHome():({info:vInfo,crew:vCrew,run:vRun,hz:vHz,go:vGo}[S.tab])(P());
+ m.innerHTML=!P()?vHome():({info:vInfo,run:vRun,hz:vHz,go:vGo}[S.tab]||vInfo)(P());
  window.scrollTo(0,y)}
 function renderTop(){const p=P(),sync=S.mode==='cloud'?'<span class="chip c-mute">雲端同步</span>':'<span class="chip c-mute">本機</span>';
  if(!p){$('#top').innerHTML=`<div class="ttl"><h1>鋼構吊裝 PTP</h1><div class="sub">作業前危害辨識・吊裝劇本排練</div></div>${sync}`;return}
- const s=status(p),w=windV(p);
+ const s=status(p),hl=p.info.health.list.filter(m=>m.disp!=='停止作業・替換').length;
  $('#top').innerHTML=`<button class="tb" data-a="home" aria-label="回清單">‹<span class="tx"> 清單</span></button>
  <div class="ttl"><h1>${esc(pTitle(p))}</h1><div class="sub">${esc([p.permit&&('單號 '+p.permit.no),p.info.contractor.v,p.info.date.v].filter(Boolean).join('・'))}</div></div>
- <span class="chip ${w===null?'c-mute':w>=10?'c-stop':'c-go'}"><span class="num">${w===null?'—':w}</span> m/s</span>
- <span class="chip ${s.c}">${esc(s.l)}</span>`}
+ ${hl?`<span class="chip c-warn">身心列管 ${hl}</span>`:''}<span class="chip ${s.c}">${esc(s.l)}</span>`}
 function renderNav(){const p=P();if(!p){$('#nav').innerHTML='';return}
- const i=infoStats(p),c=crewStats(p),v=p.stages.filter(s=>s.st==='V').length,o=p.hz.filter(h=>h.status!=='done').length,g=gates(p),gn=g.filter(x=>x.ok).length;
- const b={info:[`${i.ok}/${i.req}`,i.ok===i.req?'ok':i.bad?'bad':''],crew:[`${c.sig}/${c.n}`,c.bad?'bad':c.n&&c.sig===c.n&&!c.pd?'ok':''],run:[`${v}/6`,p.stages.some(s=>s.st==='X')?'bad':v===6?'ok':''],hz:[String(o),p.hz.some(h=>h.sev==='h'&&h.status!=='done')?'bad':p.hz.length&&!o?'ok':''],go:[`${gn}/${g.length}`,p.rel.state==='go'&&gn===g.length?'ok':p.rel.state==='pause'?'bad':'']};
+ const i=infoStats(p),v=p.stages.filter(s=>s.st==='V').length,o=p.hz.filter(h=>h.status!=='done').length,g=gates(p),gn=g.filter(x=>x.ok).length;
+ const b={info:[`${i.ok}/${i.req}`,i.ok===i.req&&hOK(p)?'ok':i.bad?'bad':''],run:[`${v}/6`,p.stages.some(s=>s.st==='X')?'bad':v===6?'ok':''],hz:[String(o),p.hz.some(h=>h.sev==='h'&&h.status!=='done')?'bad':p.hz.length&&!o?'ok':''],go:[`${gn}/${g.length}`,p.rel.state==='go'&&gn===g.length?'ok':p.rel.state==='pause'?'bad':'']};
  $('#nav').innerHTML=TABS.map(([k,l,sm])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-v="${k}">${IC[k]}<span class="lb">${l}<small>${sm}</small></span><span class="bdg ${b[k][1]}">${b[k][0]}</span></button>`).join('')}
-
 /* 首頁 */
 function vHome(){const L=Object.values(S.ptps).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
  return`<div class="homehead"><h2>吊裝前，先把劇本走一遍</h2><p>領班帶班組逐階段排練鋼構吊裝：確認人員身心、標記現場危害並追蹤排除，全部到位才放行。機具與一機三證請併同 CraneCheck 高風險檢點。</p>
@@ -422,48 +426,39 @@ function vHome(){const L=Object.values(S.ptps).sort((a,b)=>(b.updatedAt||0)-(a.u
  :`<div class="empty"><b>還沒有 PTP</b><br>匯入當日作業許可單 CSV，選一筆吊掛作業即可帶入承攬商、區域、操作手與指揮手。</div>`}`}
 
 /* 01 基本資訊 */
-function vInfo(p){const i=infoStats(p),w=windV(p),pm=p.permit;
- let h=`<h2>基本資訊與介面管制</h2><p class="lead">開工前 10–15 分鐘由領班主持，聚焦當日變動條件、人員通訊、混同作業介面、PPE 與高空救援配置。</p>
- <div class="stats"><div class="stat"><b>${Math.round(i.ok/i.req*100)}%</b><span>必檢項完成率 (${i.ok}/${i.req})</span></div>
- <div class="stat"><b style="color:${w===null?'inherit':w>=10?'var(--stop)':'var(--go)'}">${w===null?'—':w}</b><span>風速 m/s・紅線 10</span></div>
+function vInfo(p){const i=infoStats(p),pm=p.permit,hl=p.info.health.list;
+ let h=`<h2>基本資訊與介面管制</h2><p class="lead">開工前由領班主持。點選常用選項即可，沒有合適的再自行填寫；確認後按「已確認」。</p>
+ <div class="stats"><div class="stat"><b>${Math.round(i.ok/i.req*100)}%</b><span>完成率 (${i.ok}/${i.req})</span></div>
+ <div class="stat"><b style="color:${hl.length?'var(--warn)':'inherit'}">${hl.length}</b><span>身心列管人數</span></div>
  <div class="stat"><b style="color:${i.bad?'var(--stop)':'inherit'}">${i.bad}</b><span>異常需改善</span></div></div>`;
- if(w!==null&&w>=10)h+=`<div class="banner stop" style="margin-bottom:14px">⚠ 達強制停工紅線 (≥ 10 m/s)：禁止起吊，待風速回落並重新量測</div>`;
  if(pm)h+=`<details class="card"><summary><b>作業許可單 ${esc(pm.no)}</b>・${esc(pm.fac)}・${esc(pm.detail)}${pm.car?'・'+esc(pm.car):''}</summary>
   <div class="mini" style="margin-top:10px"><div><div class="hint">施工區域</div><div style="white-space:pre-line">${esc(pm.area)}</div></div><div><div class="hint">施工內容</div><div style="white-space:pre-line">${esc(pm.content)}</div></div>
   <div><div class="hint">工安</div>${esc(pm.safety)} <span class="num">${esc(pm.safetyTel)}</span></div><div><div class="hint">監工</div>${esc(pm.sup)} <span class="num">${esc(pm.supTel)}</span></div></div></details>`;
- INFO.forEach(sec=>{h+=`<div class="sec-t"><h3>${sec.t}</h3><span class="ln"></span></div><div class="card" style="padding-top:2px;padding-bottom:2px">`;
-  sec.items.forEach(it=>{const x=p.info[it.k];let inp;
-   if(it.type==='wind')inp=`<div class="wind"><input type="number" inputmode="decimal" step="0.1" min="0" value="${esc(x.v)}" data-f="info.${it.k}.v" data-r="1" placeholder="0.0" aria-label="風速"><span class="hint">m/s</span></div>`;
-   else if(it.type==='chips'){const sel=x.v?x.v.split('、'):[];inp=`<div class="chips">${it.opts.map(o=>`<button class="tg ${sel.includes(o)?'on':''}" data-a="chg" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`}
-   else inp=`<textarea rows="2" data-f="info.${it.k}.v" placeholder="填寫內容／補充說明" aria-label="${esc(it.l)}">${esc(x.v)}</textarea>`;
-   const seg=it.type==='wind'?`<span class="chip ${w===null?'c-line':w>=10?'c-stop':'c-go'}">${w===null?'待輸入':w>=10?'強制停工':'風速正常'}</span>`:
-    `<div class="seg" role="group">${ST.map(([k,l])=>`<button class="${(x.st||'pd')===k?'on '+k:''}" data-a="st" data-k="${it.k}" data-v="${k}">${l}</button>`).join('')}</div>`;
-   h+=`<div class="it ${x.st==='bad'?'bad':''}"><div class="nm">${esc(it.l)}<div class="hint">${esc(it.h)}</div></div><div>${inp}</div>${seg}</div>`});
-  h+='</div>'});
- return h+`<div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn pri big" data-a="tab" data-v="crew">下一步：人員身心 ›</button></div>`}
-
-/* 03-A 人員 */
-function vCrew(p){const c=crewStats(p),names=crewNames(p);
- let h=`<h2>人員身心狀態與簽署</h2><p class="lead">領班逐一詢問並確認每位成員，異常者當場替換或調離吊掛作業。簽名代表本人已理解今日作業步驟、危害對策、停工權與緊急撤離動線。</p>
- <div class="stats"><div class="stat"><b>${c.n}</b><span>出勤人數</span></div><div class="stat"><b style="color:var(--go)">${c.ok}</b><span>狀態正常${c.warn?`（${c.warn} 人疲勞注意）`:''}</span></div>
- <div class="stat"><b style="color:${c.bad?'var(--stop)':'inherit'}">${c.bad}</b><span>身心異常</span></div><div class="stat"><b>${c.sig}/${c.n}</b><span>已簽署</span></div></div>
- ${c.bad?`<div class="banner stop" style="margin-bottom:14px">⚠ 有身心異常人員，須立即替換或停工</div>`:c.n&&!c.pd?`<div class="banner go" style="margin-bottom:14px">✓ 全員狀態檢核無異常</div>`:''}`;
- p.crew.forEach((m,ix)=>{const s=pst(m);
-  h+=`<div class="mem ${s}"><div class="hd"><select data-f="crew.${ix}.role" aria-label="角色">${ROLES.map(r=>`<option ${m.role===r?'selected':''}>${r}</option>`).join('')}</select>
-  <input type="text" value="${esc(m.name)}" data-f="crew.${ix}.name" placeholder="姓名" list="nl" aria-label="姓名">
-  <div class="row">${s==='rep'?`<span class="chip c-line">已替換${m.rep?'為 '+esc(m.rep):''}</span>`:s==='bad'?'<span class="chip c-stop">異常・禁止作業</span>':s==='warn'?'<span class="chip c-warn">疲勞注意</span>':s==='ok'?'<span class="chip c-go">正常可作業</span>':'<span class="chip c-line">未檢核</span>'}
-  <button class="tg ${m.isNew?'on':''}" data-a="isnew" data-i="${ix}">新進</button><button class="btn sm" data-a="rmm" data-i="${ix}" aria-label="移除">移除</button></div></div>`;
-  if(s!=='rep'){h+=`<div class="hc">${HEALTH.map(x=>{const v=m.h[x.k]||'';return`<button class="hcb ${v}" data-a="hc" data-i="${ix}" data-k="${x.k}"><i>${v==='ok'?'✓':v==='ng'?'✕':''}</i>${x.l}</button>`}).join('')}</div>
-  <div class="mini"><div style="grid-column:1/-1"><div class="hint">精神狀態（1 很好 → 5 撐不住）</div><div class="fat">${[1,2,3,4,5].map(n=>`<button class="${m.fat===n?'on '+(n>=5?'b':n>=4?'w':''):''}" data-a="fat" data-i="${ix}" data-v="${n}" title="${FAT[n]}">${n}</button>`).join('')}</div></div>
-  <div><div class="hint">血壓（選填，如 128/82）</div><input type="text" inputmode="numeric" value="${esc(m.bp)}" data-f="crew.${ix}.bp" data-r="1" placeholder="收縮/舒張"></div>
-  <div><div class="hint">酒測值 mg/L（選填）</div><input type="number" inputmode="decimal" step="0.01" min="0" value="${esc(m.alc)}" data-f="crew.${ix}.alc" data-r="1" placeholder="0.00"></div></div>
-  ${s==='bad'?`<div class="row"><button class="btn red" data-a="rep" data-i="${ix}">替換此人員</button><span class="hint">血壓 ≥160/100、酒測 >0、精神 5 或任一項 ✕ 即判定異常（紅線請依廠區規定）</span></div>`:''}
-  <div class="row">${m.sig?`<img class="sig" src="${esc(m.sig)}" alt="簽名"><span class="hint">${fmt(m.sigAt)} 簽署</span><button class="btn sm" data-a="sign" data-i="${ix}">重簽</button>`:`<button class="btn ${s==='ok'||s==='warn'?'pri':''}" data-a="sign" data-i="${ix}" ${s==='ok'||s==='warn'?'':'disabled'}>親自簽名</button><span class="hint">${s==='ok'||s==='warn'?'':'完成身心檢核後才能簽名'}</span>`}</div>`}
-  h+='</div>'});
- return h+`<datalist id="nl">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
- <div class="row"><button class="btn" data-a="addm">＋ 新增人員</button><span class="sp"></span><button class="btn pri big" data-a="tab" data-v="run">下一步：劇本排練 ›</button></div>`}
-function crewNames(p){const s=new Set();p.crew.forEach(m=>m.name&&s.add(m.name.trim()));if(p.permit){p.permit.ops.forEach(n=>s.add(n));p.permit.sig.forEach(n=>s.add(n))}return[...s].filter(Boolean)}
-
+ INFO.forEach(sec=>{h+=`<div class="sec-t"><h3>${sec.t}</h3><span class="ln"></span></div><div class="card" style="padding-top:2px;padding-bottom:2px">${sec.items.map(it=>itemRow(p,it)).join('')}</div>`});
+ return h+`<datalist id="nl">${knownNames(p).map(n=>`<option value="${esc(n)}">`).join('')}</datalist><datalist id="rl">${ROLES.map(n=>`<option value="${n}">`).join('')}</datalist>
+ <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn pri big" data-a="tab" data-v="run">下一步：劇本排練 ›</button></div>`}
+function cans(k,mode,sub,list){return`<div class="chips cans">${list.map(([o,on])=>`<button class="tg ${on?'on':''}" data-a="can" data-k="${k}" data-m="${mode}" data-s="${sub}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`}
+function itemRow(p,it){const x=p.info[it.k],opts=typeof it.o==='function'?it.o(p):(it.o||[]);let b='';
+ const note=(ph,v)=>`<input type="text" class="note" value="${esc(v===undefined?x.v:v)}" data-f="info.${it.k}.v" placeholder="${ph}">`;
+ if(it.t==='one')b=(opts.length?cans(it.k,'one','v',opts.map(o=>[o,x.v===o])):'')+note(opts.length?'沒有合適的就自行填寫':'請填寫',opts.includes(x.v)?'':x.v);
+ else if(it.t==='spec'){const cw=WT.includes(x.wt)?'':x.wt,cl=LEN.includes(x.len)?'':x.len;
+  b=`<div class="sub">構件類型（可複選）</div>${cans(it.k,'multi','sel',MEM.map(o=>[o,x.sel.includes(o)]))}
+  <div class="sub">最大重量</div>${cans(it.k,'one','wt',WT.map(o=>[o,x.wt===o]))}<input type="text" class="note" value="${esc(cw)}" data-f="info.member.wt" placeholder="或自行填寫，例：6.8 t">
+  <div class="sub">最大長度</div>${cans(it.k,'one','len',LEN.map(o=>[o,x.len===o]))}<input type="text" class="note" value="${esc(cl)}" data-f="info.member.len" placeholder="或自行填寫，例：12 m">
+  <div class="sub">其他說明</div>${note('例：主樑 H900×300（選填）')}`}
+ else if(it.t==='crew')b=`<div class="mini" style="margin-bottom:8px"><div><div class="sub" style="margin-top:0">領班姓名</div><input type="text" value="${esc(x.fm)}" data-f="info.crew.fm" list="nl" placeholder="領班"></div><div><div class="sub" style="margin-top:0">出勤人數</div><input type="number" inputmode="numeric" min="0" value="${esc(x.n)}" data-f="info.crew.n" placeholder="人"></div></div>`+cans(it.k,'multi','sel',opts.map(o=>[o,x.sel.includes(o)]))+note('其他補充（選填）');
+ else if(it.t==='health')b=healthBlock(p);
+ else b=cans(it.k,it.t==='change'?'change':'multi','sel',opts.map(o=>[o,x.sel.includes(o)]))+note('其他補充（選填）');
+ const seg=`<div class="seg" role="group">${ST.filter(a=>!(it.t==='health'&&a[0]==='na')).map(([k,l])=>`<button class="${(x.st||'pd')===k?'on '+k:''}" data-a="st" data-k="${it.k}" data-v="${k}">${l}</button>`).join('')}</div>`;
+ return`<div class="it ${x.st==='bad'?'bad':''}"><div class="nm">${esc(it.l)}<div class="hint">${esc(it.h)}</div></div>${seg}<div class="bodyc">${b}</div></div>`}
+function healthBlock(p){const L=p.info.health.list;
+ return`<p class="hint" style="margin:0 0 10px">只列出今天身心狀況不佳、需觀察或評估的人。全員良好就直接按「已確認」。</p>
+ ${L.map((m,ix)=>`<div class="hp ${m.disp==='停止作業・替換'?'stop':m.disp?'':'pend'}">
+  <div class="row"><input type="text" value="${esc(m.name)}" data-f="info.health.list.${ix}.name" list="nl" placeholder="姓名" style="flex:1 1 140px"><input type="text" value="${esc(m.role)}" data-f="info.health.list.${ix}.role" list="rl" placeholder="工種／角色" style="flex:1 1 140px"><button class="btn sm" data-a="hrm" data-i="${ix}">移除</button></div>
+  <div class="sub">狀況（可複選）</div><div class="chips">${ISSUES.map(o=>`<button class="tg ${m.issues.includes(o)?'on':''}" data-a="hiss" data-i="${ix}" data-v="${o}">${o}</button>`).join('')}</div>
+  <div class="sub">處置</div><div class="seg">${DISP.map(([o,c])=>`<button class="${m.disp===o?'on '+c:''}" data-a="hdisp" data-i="${ix}" data-v="${o}">${o}</button>`).join('')}</div>
+  <input type="text" class="note" value="${esc(m.note)}" data-f="info.health.list.${ix}.note" placeholder="備註（選填，例：由資深吊掛手帶班監看、替補人員姓名）"></div>`).join('')}
+ <button class="btn sm y" data-a="hadd">＋ 新增需注意人員</button>`}
 /* 02 劇本排練 */
 function rail(p,cur){const xs=STAGES.map((_,i)=>50+i*100),ys=STAGES.map(s=>s.y);
  const path='M'+xs.map((x,i)=>`${x} ${ys[i]}`).join(' L');
@@ -475,7 +470,7 @@ function rail(p,cur){const xs=STAGES.map((_,i)=>50+i*100),ys=STAGES.map(s=>s.y);
  ${xs.map((x,i)=>`<circle cx="${x}" cy="${ys[i]}" r="${i===cur?11:8}" fill="${col(p.stages[i])}" stroke="${i===cur?'var(--crane)':'var(--mute)'}" stroke-width="${i===cur?4:2}"/>`).join('')}
  <g class="hook" style="transform:translate(${xs[cur]}px,0)"><path d="M0 0V${ys[cur]-24}" stroke="var(--ink)" stroke-width="2"/><rect x="-7" y="${ys[cur]-26}" width="14" height="8" rx="2" fill="var(--crane)"/><path d="M0 ${ys[cur]-18}v5a5 5 0 1 1-5 5" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/></g>
  </svg><div class="lbl">${STAGES.map((s,i)=>`<button class="${i===cur?'on':''}" data-a="stage" data-v="${i}"><b style="color:${p.stages[i].st==='V'?'var(--go)':p.stages[i].st==='X'?'var(--stop)':'inherit'}">${i+1}${p.stages[i].st?' '+p.stages[i].st:''}</b>${s.s}</button>`).join('')}</div></div>`}
-function vRun(p){const i=S.stage,st=STAGES[i],x=p.stages[i],names=active(p).map(m=>m.name.trim()),n=x.chk.filter(Boolean).length,hz=p.hz.filter(h=>h.stage!==''&&h.stage!=null&&+h.stage===i);
+function vRun(p){S.whoTyped=[];const i=S.stage,st=STAGES[i],x=p.stages[i],names=knownNames(p),n=x.chk.filter(Boolean).length,hz=p.hz.filter(h=>h.stage!==''&&h.stage!=null&&+h.stage===i);
  return`<div class="row" style="margin-bottom:6px"><div class="sp"><h2>吊裝劇本排練</h2><p class="lead" style="margin:0">領班逐條唸出對策、班組回覆確認；提問情境讓每個人說出自己的應對。</p></div>
  <button class="btn y" data-a="focus">專注模式</button></div>
  ${rail(p,i)}
@@ -483,7 +478,7 @@ function vRun(p){const i=S.stage,st=STAGES[i],x=p.stages[i],names=active(p).map(
  ${x.st==='V'?'<span class="chip c-go">V 已落實</span>':x.st==='X'?'<span class="chip c-stop">X 未達標・暫停</span>':'<span class="chip c-mute">待確認</span>'}</div>
  <div class="bd"><div><h3>潛在危害</h3><ul class="hzl">${st.h.map(t=>`<li>${t}</li>`).join('')}</ul>
   <h3 style="margin-top:16px">情境提問</h3>${st.q.map(([q,a])=>`<details class="qa"><summary>${q}</summary><p>${a}</p></details>`).join('')}
-  <h3 style="margin-top:16px">本階段負責人</h3><div class="chips">${names.length?names.map(nm=>`<button class="tg ${x.who.includes(nm)?'on':''}" data-a="who" data-v="${esc(nm)}">${esc(nm)}</button>`).join(''):'<span class="hint">先到「人員身心」登錄姓名</span>'}</div></div>
+  <h3 style="margin-top:16px">本階段負責人</h3>${names.length?`<div class="chips">${names.map(nm=>`<button class="tg ${x.who.includes(nm)?'on':''}" data-a="who" data-v="${esc(nm)}">${esc(nm)}</button>`).join('')}</div>`:''}<input type="text" class="note" data-who="1" value="${esc(x.who.filter(n=>!names.includes(n)).join('、'))}" placeholder="輸入其他負責人，多人用「、」分隔"></div>
  <div><div class="row"><h3 class="sp" style="margin:0">控制對策</h3><span class="hint">已確認 <span class="num">${n}/${st.c.length}</span></span></div>
   <div class="ctl" style="margin-top:8px">${st.c.map((c,k)=>`<button class="${x.chk[k]?'on':''}" data-a="chk" data-v="${k}"><i>${x.chk[k]?'✓':k+1}</i><span>${c}</span></button>`).join('')}</div>
   <label class="f">當日補充對策／備註</label><textarea data-f="stages.${i}.note" placeholder="今天現場特有的狀況與對策">${esc(x.note)}</textarea>
@@ -545,7 +540,7 @@ function permitSheet(){const f=S.pf,all=S.permits;const facs=[...new Set(all.map
  <button class="tg ${f.steel?'on':''}" data-a="pfsteel">只看鋼構相關</button></div>
  <div style="margin-top:10px">${L.slice(0,120).map(x=>`<button class="prow" data-a="pick" data-v="${esc(x.no)}"><div class="row"><b class="num">${esc(x.no)}</b><span class="chip c-line">${esc(x.fac)}</span><span class="chip c-line">${esc(x.start)}</span>${x.steel?'<span class="chip c-y">鋼構</span>':''}${x.state==='施工完成'?'<span class="chip c-line">已完成</span>':''}</div>
  <div>${esc(x.main)}${x.sub&&x.sub!==x.main?' / '+esc(x.sub):''}・${esc(x.area.split('\n')[0])}</div><div class="c">${esc(x.content)}</div></button>`).join('')||'<p class="hint">沒有符合的許可單</p>'}${L.length>120?`<p class="hint">僅顯示前 120 筆，請用搜尋縮小範圍</p>`:''}</div>`:''}`)}
-function hzSheet(h){S.draft=h;const p=P(),names=crewNames(p);const isNew=!p.hz.includes(h);
+function hzSheet(h){S.draft=h;const p=P(),names=knownNames(p);const isNew=!p.hz.includes(h);
  openSheet(`<div class="row"><h3 class="sp" style="margin:0">${isNew?'標記現場危害':'危害 #'+hzNo(p,h)}</h3><button class="btn sm" data-a="close">取消</button></div>
  <label class="f">危害描述</label><input type="text" data-d="title" value="${esc(h.title)}" placeholder="例：吊運路徑上方有高壓電線">
  <div class="chips" style="margin-top:8px">${HZQ.map(q=>`<button class="tg" data-a="hzq" data-v="${q}">${q}</button>`).join('')}</div>
@@ -581,9 +576,9 @@ async function saveFile(name,data,mime){if(DL)return DL.save({filename:name,data
  const blob=data instanceof Blob?data:new Blob([data],{type:mime||'application/octet-stream'});const u=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);return{status:'saved'}}
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`};
-function summary(p){const g=gates(p),c=crewStats(p),s=status(p);
- return[`【鋼構吊裝 PTP】${pTitle(p)}`,`日期：${p.info.date.v}`,`承攬商：${p.info.contractor.v}`,p.permit?`許可單：${p.permit.no}（${p.permit.fac}）`:'',`構件：${p.info.member.v}`,`風速：${p.info.wind.v||'未填'} m/s`,`狀態：${s.l}${p.rel.at?'（'+p.rel.by+' '+fmt(p.rel.at)+'）':''}`,
- `出勤 ${c.n} 人・正常 ${c.ok}・異常 ${c.bad}・已簽 ${c.sig}`,`劇本：${p.stages.map((x,i)=>`${i+1}${x.st||'-'}`).join(' ')}`,
+function summary(p){const g=gates(p),s=status(p);
+ return[`【鋼構吊裝 PTP】${pTitle(p)}`,`日期：${p.info.date.v}`,`承攬商：${p.info.contractor.v}`,p.permit?`許可單：${p.permit.no}（${p.permit.fac}）`:'',`構件：${val(p,ITEMS.find(i=>i.k==='member'))}`,`狀態：${s.l}${p.rel.at?'（'+p.rel.by+' '+fmt(p.rel.at)+'）':''}`,
+ `身心：${val(p,ITEMS.find(i=>i.k==='health'))}`,`劇本：${p.stages.map((x,i)=>`${i+1}${x.st||'-'}`).join(' ')}`,
  `危害 ${p.hz.length} 項（未排除 ${p.hz.filter(h=>h.status!=='done').length}）`,...p.hz.map(h=>`  #${hzNo(p,h)} [${SEV[h.sev]}] ${h.title}｜${h.measure||'待訂對策'}｜${h.owner||'未指派'}｜${h.status==='done'?'已排除':'未排除'}`),
  '放行條件：',...g.map(x=>`  ${x.ok?'✓':'✕'} ${x.t}（${x.d}）`),...p.revs.map((r,k)=>`修訂${k+1} ${fmt(r.at)}：${r.why.join('、')}｜${r.measure}`)].filter(Boolean).join('\n')}
 async function inline(u){if(!u||u.startsWith('data:'))return u;try{const b=await (await fetch(u)).blob();return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(e){return''}}
@@ -592,11 +587,10 @@ async function report(p){const g=gates(p),s=status(p);const ph={};for(const h of
  return`<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PTP ${esc(pTitle(p))}</title><style>body{font:14px/1.5 "Noto Sans TC","PingFang TC",sans-serif;margin:24px;color:#111}h1{font-size:22px;margin:0}h2{font-size:16px;background:#1d3446;color:#fff;padding:6px 10px;margin:22px 0 8px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:5px 8px;vertical-align:top;text-align:left}th{background:#eee}.ok{color:#16824a;font-weight:700}.ng{color:#d3261d;font-weight:700}img.s{height:44px}img.p{width:150px;margin:2px}@media print{h2{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
  <h1>鋼構吊掛作業前危害辨識計畫 (PTP)</h1><p>${esc(pTitle(p))}｜狀態：<b>${esc(s.l)}</b>${p.rel.at?`｜放行：${esc(p.rel.by)} ${fmt(p.rel.at)}`:''}｜產出：${fmt(Date.now())}</p>
  ${p.permit?`<p>許可單 ${esc(p.permit.no)}・${esc(p.permit.fac)}・工安 ${esc(p.permit.safety)} ${esc(p.permit.safetyTel)}・監工 ${esc(p.permit.sup)} ${esc(p.permit.supTel)}</p>`:''}
- <h2>01 基本資訊與介面管制</h2><table><tr><th>項目</th><th>內容</th><th>狀態</th></tr>${INFO.flatMap(s=>s.items).map(it=>{const x=p.info[it.k];const st=it.type==='wind'?(windV(p)===null?'待輸入':windV(p)>=10?'強制停工':'正常'):(ST.find(a=>a[0]===(x.st||'pd'))[1]);return`<tr>${td(it.l)}${td(x.v)}<td class="${x.st==='bad'||st==='強制停工'?'ng':x.st==='ok'||st==='正常'?'ok':''}">${esc(st)}</td></tr>`}).join('')}</table>
+ <h2>01 基本資訊與介面管制</h2><table><tr><th>項目</th><th>內容</th><th>狀態</th></tr>${ITEMS.map(it=>{const x=p.info[it.k];const st=ST.find(a=>a[0]===(x.st||'pd'))[1];return`<tr>${td(it.l)}${td(val(p,it))}<td class="${x.st==='bad'?'ng':x.st==='ok'?'ok':''}">${esc(st)}</td></tr>`}).join('')}</table>
  <h2>02 分階段危害辨識與控制對策（排練結果）</h2><table><tr><th>階段</th><th>潛在危害</th><th>控制對策確認</th><th>負責人</th><th>結果</th><th>補充</th></tr>${STAGES.map((st,i)=>{const x=p.stages[i];return`<tr><td>${i+1}. ${st.t}</td><td>${st.h.join('<br>')}</td><td>${st.c.map((c,k)=>`${x.chk[k]?'✓':'□'} ${c}`).join('<br>')}</td>${td(x.who.join('、')||st.r)}<td class="${x.st==='V'?'ok':x.st==='X'?'ng':''}">${x.st||'待確認'}</td>${td(x.note)}</tr>`}).join('')}</table>
  <h2>現場危害標記與排除</h2>${site?`<img src="${site}" style="max-width:100%;max-height:360px">`:''}<table><tr><th>#</th><th>危害</th><th>等級</th><th>階段/位置</th><th>對策</th><th>負責</th><th>狀態</th><th>照片</th></tr>${p.hz.map((h,k)=>`<tr><td>${k+1}</td>${td(h.title)}${td(SEV[h.sev])}${td((h.stage===''||h.stage==null?'整體':STAGES[+h.stage].s)+' / '+(h.where||''))}${td((h.lv?h.lv+'：':'')+(h.measure||''))}${td(h.owner)}<td class="${h.status==='done'?'ok':'ng'}">${h.status==='done'?'已排除 '+fmt(h.closedAt):'未排除'}</td><td>${ph[h.id].filter(Boolean).map(u=>`<img class="p" src="${u}">`).join('')}</td></tr>`).join('')||'<tr><td colspan="8">無</td></tr>'}</table>
- <h2>03-A 班組身心狀態與簽署</h2><table><tr><th>#</th><th>角色</th><th>姓名</th><th>身心狀態</th><th>精神/血壓/酒測</th><th>簽名</th><th>備註</th></tr>${p.crew.filter(m=>m.name.trim()).map((m,k)=>{const st=pst(m);return`<tr><td>${k+1}</td>${td(m.role)}${td(m.name)}<td class="${st==='ok'||st==='warn'?'ok':st==='bad'?'ng':''}">${{ok:'正常',warn:'正常(疲勞注意)',bad:'異常(禁止作業)',rep:'已替換',''
- :'未檢核'}[st]}</td>${td([m.fat?FAT[m.fat]:'',m.bp,m.alc&&m.alc+' mg/L'].filter(Boolean).join(' / '))}<td>${m.sig?`<img class="s" src="${m.sig}"><br>${fmt(m.sigAt)}`:''}</td>${td([m.isNew?'新進人員':'',m.rep?'替換為 '+m.rep:''].filter(Boolean).join('；'))}</tr>`}).join('')}</table>
+ <h2>身心狀態負面表列</h2><table><tr><th>#</th><th>姓名</th><th>工種／角色</th><th>狀況</th><th>處置</th><th>備註</th></tr>${p.info.health.list.map((m,k)=>`<tr><td>${k+1}</td>${td(m.name)}${td(m.role)}${td(m.issues.join('、'))}<td class="${m.disp==='停止作業・替換'?'ng':''}">${esc(m.disp||'未決定')}</td>${td(m.note)}</tr>`).join('')||`<tr><td colspan="6">${esc(hSum(p))}</td></tr>`}</table>${p.info.crew.fm||p.info.crew.n?`<p>領班：${esc(p.info.crew.fm)}　出勤人數：${esc(p.info.crew.n)}</p>`:''}
  <h2>放行條件</h2><table>${g.map(x=>`<tr><td class="${x.ok?'ok':'ng'}">${x.ok?'✓':'✕'}</td>${td(x.t)}${td(x.d)}</tr>`).join('')}</table>${p.rel.sig?`<p>領班放行簽名：<img class="s" src="${p.rel.sig}"> ${esc(p.rel.by)} ${fmt(p.rel.at)}</p>`:''}
  <h2>03-B 動態修訂紀錄</h2><table><tr><th>次數</th><th>時間</th><th>觸發原因</th><th>新增/調整對策</th><th>領班確認</th><th>業主/安衛複查</th></tr>${p.revs.map((r,k)=>`<tr><td>${k+1}</td>${td(fmt(r.at))}${td(r.why.join('、'))}${td(r.measure)}<td>${esc(r.by)}${r.sig?`<br><img class="s" src="${r.sig}">`:''}</td>${td(r.rv)}</tr>`).join('')||'<tr><td colspan="6">無</td></tr>'}</table>
  <p style="color:#666">※ 吊車一機三證、鋼索斷股數、卸克規格、吊索夾角等物理防呆項目，請併同 CraneCheck 高風險吊掛檢點表執行放行。</p></body></html>`}
@@ -614,18 +608,16 @@ const A={
  pick(e){const pm=S.permits.find(x=>x.no===e.dataset.v);if(pm)newPTP(pm)},
  pfsteel(){S.pf.steel=!S.pf.steel;permitSheet()},
  tab(e){S.tab=e.dataset.v;S.mark=false;render();window.scrollTo(0,0)},
- st(e){const x=P().info[e.dataset.k];x.st=e.dataset.v==='pd'?'':e.dataset.v;touch();render()},
- chg(e){const x=P().info.change,v=e.dataset.v;let s=x.v?x.v.split('、'):[];
-  if(v==='無變更')s=s.includes(v)?[]:[v];else{s=s.filter(a=>a!=='無變更');s=s.includes(v)?s.filter(a=>a!==v):[...s,v]}
-  x.v=s.join('、');if(s.length&&!x.st)x.st='ok';if(s.length&&s[0]!=='無變更')toast('有變更點：排練時請特別說明並標記相關危害');touch();render()},
- hc(e){const m=P().crew[+e.dataset.i],k=e.dataset.k,v=m.h[k];m.h[k]=v==='ok'?'ng':v==='ng'?'':'ok';if(m.sig&&pst(m)==='bad'){m.sig='';m.sigAt=0;toast('狀態異常，原簽名已作廢')}touch();render()},
- fat(e){const m=P().crew[+e.dataset.i];m.fat=+e.dataset.v;if(m.fat>=5){m.sig='';m.sigAt=0}if(m.fat===4)toast('疲勞偏高：建議調整為地面工作或加強監看');touch();render()},
- isnew(e){const m=P().crew[+e.dataset.i];m.isNew=!m.isNew;if(m.isNew){const c=P().info.change;const s=(c.v?c.v.split('、'):[]).filter(a=>a!=='無變更');if(!s.includes('新進人員'))s.push('新進人員');c.v=s.join('、')}touch();render()},
- addm(){P().crew.push(mem('吊掛手'));touch();render()},
- rmm(e){const p=P(),m=p.crew[+e.dataset.i];if(m.sig&&!S.cf){S.cf=1;toast('此人已簽名，再按一次移除');setTimeout(()=>S.cf=0,2500);return}p.crew.splice(+e.dataset.i,1);touch();render()},
- rep(e){const ix=+e.dataset.i;openSheet(`<h3>替換異常人員</h3><p class="hint">原人員保留紀錄並標示已替換，替補人員須重新完成身心檢核與簽名。</p><label class="f">替補人員姓名</label><input type="text" id="repn" placeholder="姓名"><div class="row" style="margin-top:14px"><button class="btn" data-a="close">取消</button><span class="sp"></span><button class="btn pri big" data-a="repok" data-i="${ix}">確認替換</button></div>`)},
- repok(e){const n=$('#repn').value.trim();if(!n){toast('請輸入替補人員姓名');return}const p=P(),ix=+e.dataset.i,m=p.crew[ix];m.st='rep';m.rep=n;const nm=mem(m.role);nm.name=n;p.crew.splice(ix+1,0,nm);closeSheet();touch();render()},
- sign(e){const ix=+e.dataset.i,m=P().crew[ix];sigSheet(`${esc(m.role)}・${esc(m.name||'未填姓名')}`,'本人已充分理解今日作業步驟、危害對策、停工權與緊急撤離動線，並確認身心狀態良好。',d=>{m.sig=d;m.sigAt=Date.now()})},
+ st(e){const x=P().info[e.dataset.k];x.st=e.dataset.v==='pd'?'':e.dataset.v;if(e.dataset.k==='health'&&x.st==='ok'&&!hOK(P()))toast('列管人員須填姓名並決定處置');touch();render()},
+ can(e){const x=P().info[e.dataset.k],m=e.dataset.m,s=e.dataset.s,v=e.dataset.v;
+  if(m==='one')x[s]=x[s]===v?'':v;
+  else{let a=x[s]||[];if(m==='change'&&v==='無變更')a=a.includes(v)?[]:[v];else{a=a.filter(z=>!(m==='change'&&z==='無變更'));a=a.includes(v)?a.filter(z=>z!==v):[...a,v]}x[s]=a;
+   if(m==='change'&&a.length&&a[0]!=='無變更'&&!a.includes(v)===false&&v!=='無變更')toast('有變更點：排練時請特別說明並標記相關危害')}
+  if(!x.st&&(x[s]&&x[s].length))x.st='ok';touch();render()},
+ hadd(){const x=P().info.health;x.list.push({name:'',role:'',issues:[],disp:'',note:''});touch();render();const n=document.querySelectorAll('.hp input[data-f$=".name"]');n.length&&n[n.length-1].focus()},
+ hrm(e){P().info.health.list.splice(+e.dataset.i,1);touch();render()},
+ hiss(e){const m=P().info.health.list[+e.dataset.i],v=e.dataset.v;m.issues=m.issues.includes(v)?m.issues.filter(z=>z!==v):[...m.issues,v];touch();render()},
+ hdisp(e){const m=P().info.health.list[+e.dataset.i],v=e.dataset.v;m.disp=m.disp===v?'':v;if(m.disp==='停止作業・替換')toast('替補人員請在備註寫下姓名，並確認其身心狀態');touch();render()},
  padclr(){const c=$('#pad');c.getContext('2d').clearRect(0,0,c.width,c.height);c._n=0},
  padok(){const d=padData();if(!d){toast('請在框內簽名');return}const cb=S.sigcb;if(cb&&cb(d)===false)return;closeSheet();touch(null,true);render()},
  stage(e){S.stage=+e.dataset.v;render();const r=$('.rail');if(r&&r.getBoundingClientRect().top<0)r.scrollIntoView({block:'start'})},
@@ -650,12 +642,12 @@ const A={
  hzdel(){const p=P();if(!S.cf){S.cf=1;toast('再按一次確認刪除');setTimeout(()=>S.cf=0,2500);return}S.cf=0;p.hz=p.hz.filter(x=>x.id!==S.draft.id);closeSheet();touch(null,true);render()},
  hzf(e){S.hzf=e.dataset.v;render()},
  mark(){S.mark=!S.mark;render();if(S.mark)toast('點照片上的危害位置')},
- release(){const p=P();if(!gates(p).every(x=>x.ok))return;const by=(active(p).find(m=>m.role==='領班')||{}).name||p.info.foreman.v||'';
+ release(){const p=P();if(!gates(p).every(x=>x.ok))return;const by=p.info.crew.fm||p.rel.by||'';
   sigSheet('領班放行簽名','確認以上條件全數通過，班組已完成吊裝劇本排練，同意開始吊裝作業。',d=>{const n=$('#relby').value.trim();if(!n){toast('請填寫領班姓名');return false}p.rel={state:'go',at:Date.now(),by:n,sig:d}},`<label class="f">領班姓名</label><input type="text" id="relby" value="${esc(by)}" style="margin-bottom:10px">`)},
- rev(){const p=P();S.rv={why:[]};const by=(active(p).find(m=>m.role==='領班')||{}).name||'';
+ rev(){const p=P();S.rv={why:[]};const by=p.info.crew.fm||'';
   sigSheet('暫停並重新評估','條件變更時立即暫停作業，記錄觸發原因與新增對策，由領班簽名確認。',d=>{const ms=$('#rvm').value.trim();if(!S.rv.why.length||!ms){toast('請選擇觸發原因並填寫對策');return false}
    p.revs.push({at:Date.now(),why:S.rv.why,measure:ms,by:$('#rvb').value.trim(),rv:$('#rvr').value.trim(),sig:d});if(p.rel.state==='go')p.rel.state='pause';
-   if(S.rv.why.some(w=>/風速/.test(w)))toast('請到基本資訊更新實測風速')},
+   if(S.rv.why.some(w=>/風速/.test(w)))toast('待風速回落後重新評估放行')},
    `<label class="f">觸發變更原因</label><div class="chips" id="rvw">${TRIG.map(t=>`<button class="tg" data-a="rvw" data-v="${t}">${t}</button>`).join('')}</div>
    <label class="f">新增／調整之具體控制對策</label><textarea id="rvm"></textarea><div class="mini"><div><label class="f">領班</label><input type="text" id="rvb" value="${esc(by)}"></div><div><label class="f">業主／安衛複查（選填）</label><input type="text" id="rvr"></div></div><label class="f">領班簽名</label>`)},
  rvw(e){const v=e.dataset.v,w=S.rv.why;S.rv.why=w.includes(v)?w.filter(a=>a!==v):[...w,v];e.classList.toggle('on')},
@@ -678,16 +670,15 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
 document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.pf){S.pf[t.dataset.pf]=t.value;if(t.tagName==='INPUT'){clearTimeout(S.pft);S.pft=setTimeout(()=>{const pos=t.selectionStart;permitSheet();const n=$('[data-pf=q]');if(n){n.focus();n.setSelectionRange(pos,pos)}},250)}return}
  if(t.dataset.d&&S.draft){S.draft[t.dataset.d]=t.value;return}
+ if(t.dataset.who&&P()){const x=P().stages[S.stage],ty=uniq(t.value.split(/[、,，]/).map(z=>z.trim()));x.who=uniq([...x.who.filter(n=>!(S.whoTyped||[]).includes(n)),...ty]);S.whoTyped=ty;touch();return}
  const f=t.dataset.f;if(!f||!P())return;const k=f.split('.');let o=P();for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=t.value;
- if(f==='info.wind.v')P().info.wind.st=t.value===''?'':(+t.value>=10?'bad':'ok');
- if(/^crew\.\d+\.name$/.test(f)){const m=o;if(m.role==='領班'&&!P().info.foreman.v)P().info.foreman.v=t.value}
  touch()});
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.dataset.pf){S.pf[t.dataset.pf]=t.value;permitSheet();return}
  if(t.dataset.f&&(t.dataset.r||t.tagName==='SELECT')){render();return}
  const up=t.dataset.up;if(!up||!t.files||!t.files[0])return;const file=t.files[0];
  if(up==='backup'){const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(String(r.result));const src=j.ptps||j;let n=0;
-   Object.values(src).forEach(d=>{if(!d||!d.id||!d.info||!d.crew)return;const l=S.ptps[d.id];if(!l||(d.updatedAt||0)>=(l.updatedAt||0)){S.ptps[d.id]=d;if(DB){S.dirty[d.id]=1;push(d.id)}n++}});
+   Object.values(src).forEach(d=>{if(!d||!d.id||!d.info||!d.stages)return;const l=S.ptps[d.id];if(!l||(d.updatedAt||0)>=(l.updatedAt||0)){S.ptps[d.id]=d;if(DB){S.dirty[d.id]=1;push(d.id)}n++}});
    persistLocal();render();toast(`已匯入 ${n} 份 PTP`)}catch(e){toast('備份檔格式不正確')}};r.readAsText(file,'utf-8');t.value='';return}
  if(up==='csv'){const r=new FileReader();r.onload=()=>importCSV(String(r.result));r.onerror=()=>toast('讀取檔案失敗');r.readAsText(file,'utf-8');return}
  toast('照片處理中…');try{const u=await photo(file,up==='site'?2000:1600);
