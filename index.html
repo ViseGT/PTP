@@ -103,6 +103,7 @@ label.f{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
 .stat b{display:block;font-family:var(--num);font-size:34px;line-height:1.05}
 .stat span{font-size:13px;color:var(--mute)}
 /* info canned */
+.ro{font-weight:700;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.6}.ro .hint{font-weight:400}
 .it{grid-template-columns:minmax(0,1fr) auto}.it .bodyc{grid-column:1/-1}
 .cans{margin-bottom:8px}.it .note{margin-top:2px}.sub{font-size:13px;font-weight:700;color:var(--mute);margin:10px 0 6px}
 .hp{border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--card2)}.hp.stop{border-left-color:var(--stop)}.hp.pend{border-left-color:var(--mute)}.hp .note{margin-top:8px}
@@ -240,9 +241,9 @@ const uniq=a=>a.filter((x,i)=>x&&a.indexOf(x)===i);
 const pday=p=>p.permit&&p.permit.start?p.permit.start.replace(/-/g,'/'):ymd();
 const INFO=[
 {t:'一、基本資訊與人員通訊',items:[
- {k:'date',l:'作業日期／時段',h:'由許可單帶入，可點選時段',t:'one',o:p=>{const d=pday(p);return[`${d} 08:00–17:00`,`${d} 08:00–12:00`,`${d} 13:00–17:00`,`${d} 17:00–22:00（夜間）`]}},
- {k:'contractor',l:'承攬商／班組',h:'由許可單帶入',t:'one',o:p=>p.permit?uniq([p.permit.main,p.permit.sub,uniq([p.permit.main,p.permit.sub]).join(' / ')]):[]},
- {k:'loc',l:'作業位置（樓層／柱位）',h:'由許可單帶入',t:'one',o:p=>p.permit?[p.permit.area.split('\n')[0].replace(/\.$/,'')]:[]},
+ {k:'date',l:'作業日期／時段',h:'日期由許可單帶入，請確認作業時段',t:'time',o:['08:00–17:00','08:00–12:00','13:00–17:00','17:00–22:00（夜間）']},
+ {k:'contractor',l:'主承商／次承商',h:'由許可單帶入',t:'pair'},
+ {k:'loc',l:'作業位置（樓層／柱位）',h:'由許可單帶入',t:'fixed'},
  {k:'member',l:'吊裝構件與最大規格',h:'點選構件類型、最大重量與最大長度；沒有合適的再自行填寫',t:'spec'},
  {k:'change',l:'當日變更點',h:'新進人員、吊車移位、新增障礙物或鄰近新工種進場',t:'change',o:['無變更','新進人員','吊車移位','新增障礙物','鄰近新工種進場','構件規格變更']},
  {k:'crew',l:'人員安排',h:'各角色到位、職責已說明',t:'crew',o:['人員已到齊、各就各位','職責分工已說明','停工權已向全員宣達','新進人員已指派老手帶班']},
@@ -351,8 +352,12 @@ function status(p){const g=gates(p),ok=g.every(x=>x.ok),n=g.filter(x=>x.ok).leng
  if(p.rel.state==='pause')return{k:'pause',l:'暫停・重新評估',c:'c-stop'};
  return ok?{k:'ready',l:'可放行',c:'c-y'}:{k:'prep',l:`準備中 ${n}/${g.length}`,c:'c-mute',pct:n/g.length}}
 const pTitle=p=>p.info.loc.v||(p.permit&&p.permit.area.split('\n')[0])||'未命名吊裝作業';
+const dateT=p=>[p.info.date.day,p.info.date.v].filter(Boolean).join(' ');
+const conT=p=>{const x=p.info.contractor;return x.sub&&x.sub!==x.main?`${x.main} / ${x.sub}`:(x.main||'')};
 function val(p,it){const x=p.info[it.k]||{},j=a=>a.filter(Boolean).join('、');
- if(it.t==='one')return x.v||'';
+ if(it.t==='one'||it.t==='fixed')return x.v||'';
+ if(it.t==='time')return dateT(p);
+ if(it.t==='pair')return[x.main&&('主承商 '+x.main),x.sub&&('次承商 '+x.sub)].filter(Boolean).join('／');
  if(it.t==='spec')return[j(x.sel||[]),x.wt&&('最大重量 '+x.wt),x.len&&('最大長度 '+x.len),x.v].filter(Boolean).join('；');
  if(it.t==='crew')return[x.fm&&('領班 '+x.fm),x.n&&('出勤 '+x.n+' 人'),j(x.sel||[]),x.v].filter(Boolean).join('；');
  if(it.t==='health')return x.list.length?x.list.map(m=>`${m.name||'未填姓名'}${m.role?'（'+m.role+'）':''}：${m.issues.join('、')||'未勾選狀況'} → ${m.disp||'未決定處置'}${m.note?'，'+m.note:''}`).join('；'):hSum(p);
@@ -367,6 +372,8 @@ function norm(p){const o=p.info=p.info||{},g=k=>o[k]||{v:'',st:''};
   o.simops={v:cat('simops','barrier'),st:all('simops','barrier'),sel:[]};o.protect={v:cat('fall','ppe','drop'),st:all('fall','ppe','drop'),sel:[]};
   ['foreman','operator','signal','traffic','radio','stopwork','crane','obstacle','barrier','fall','ppe','drop','wind'].forEach(k=>delete o[k])}
  ITEMS.forEach(it=>{const x=o[it.k]=o[it.k]||{};x.v=x.v||'';x.st=x.st||'';if(!Array.isArray(x.sel))x.sel=[];
+  if(it.t==='time'&&x.day===undefined){const m=String(x.v).match(/^(\d{4}\/\d{1,2}\/\d{1,2})\s*(.*)$/);x.day=m?m[1]:pday(p);x.v=m?m[2]:x.v}
+  if(it.t==='pair'&&x.main===undefined){x.main=p.permit?p.permit.main:x.v;x.sub=p.permit&&p.permit.sub!==p.permit.main?p.permit.sub:''}
   if(it.t==='spec'){x.wt=x.wt||'';x.len=x.len||''}if(it.t==='crew'){x.fm=x.fm||'';x.n=x.n||''}if(it.t==='health'&&!Array.isArray(x.list))x.list=[]});
  p.stages=p.stages||STAGES.map(()=>({chk:[],st:'',note:'',who:[]}));p.hz=p.hz||[];p.revs=p.revs||[];p.rel=p.rel||{state:'',at:0,by:'',sig:''};p._v=2;return p}
 
@@ -383,7 +390,7 @@ function toPermit(o){const c=(o['施工內容']||'').replace(/\r\n?/g,'\n'),kv={
  const carSrc=pick('車號','車牌','車牌號碼','吊車車號','吊車車牌','吊車編號','吊車','v車號')||c;
  const car=(carSrc.match(/[A-Z]{1,3}-\d{2,4}/i)||[''])[0];
  const wt=(pick('預計吊掛物最大重量')||'').match(/(\d+(?:\.\d+)?)\s*(T|t|噸)/);
- return{fac:o['廠別']||'',no:o['單號']||'',main:o['主承商']||'',sub:o['次承商']||'',area:o['施工區域']||'',content:c,start:o['施工開始日期']||'',end:o['施工結束日期']||'',risk:o['風險判定']||'',detail:o['作業細項']||'',state:o['施工狀態']||'',safety:o['工安']||'',safetyTel:o['工安電話']||'',sup:o['監工']||'',supTel:o['監工電話']||'',car,items:pick('吊掛物','吊掛物料','吊掛內容物','吊移吊運物料','吊掛種類'),wt:wt?wt[1]+' t':'',ops:names(pick('吊車操作手','司機')),sig:names(pick('指揮吊掛手')),company:pick('吊車公司','吊車廠商','廠商'),steel:/鋼構|鋼柱|鋼樑|鋼梁|鋼梯|鋼骨/.test(c)}}
+ return{fac:o['廠別']||'',no:o['單號']||'',main:o['主承商']||'',sub:o['次承商']||'',area:o['施工區域']||'',content:c,start:o['施工開始日期']||'',end:o['施工結束日期']||'',risk:o['風險判定']||'',detail:o['作業細項']||'',state:o['施工狀態']||'',safety:o['工安']||'',safetyTel:o['工安電話']||'',sup:o['監工']||'',supTel:o['監工電話']||'',car,items:pick('吊掛物','吊掛物料','吊掛內容物','吊移吊運物料','吊掛種類'),wt:wt?wt[1]+' t':'',ops:names(pick('吊車操作手','司機')),sig:names(pick('指揮吊掛手')),company:pick('吊車公司','吊車廠商','廠商'),steel:/鋼構|鋼柱|鋼樑|鋼梁|鋼梯|鋼骨|主樑|主梁|次樑|次梁|大樑|斜撐|檁條|樓承板|鋼承板|H型鋼|H\d{3}/.test(c)}}
 function importCSV(text){const rows=parseCSV(text);if(rows.length<2){toast('檔案內容讀不到資料');return}
  const hd=rows[0].map(h=>h.trim());if(!hd.includes('作業類別')||!hd.includes('施工內容')){toast('欄位格式不符（需含「作業類別」「施工內容」）');return}
  const list=rows.slice(1).filter(r=>r.length>=hd.length-2).map(r=>Object.fromEntries(hd.map((h,i)=>[h,r[i]||'']))).filter(o=>/吊掛/.test(o['作業類別'])&&o['施工狀態']!=='施工取消').map(toPermit);
@@ -392,8 +399,8 @@ function importCSV(text){const rows=parseCSV(text);if(rows.length<2){toast('檔�
 
 /* ---------- 建立 PTP ---------- */
 function newPTP(pm){const p=norm({id:uid(),createdAt:Date.now(),updatedAt:Date.now(),permit:pm||null,info:{},stages:STAGES.map(()=>({chk:[],st:'',note:'',who:[]})),hz:[],site:'',revs:[],rel:{state:'',at:0,by:'',sig:''}});
- const o=p.info;o.date.v=pday(p)+' 08:00–17:00';
- if(pm){o.date.st='ok';o.contractor.v=uniq([pm.main,pm.sub]).join(' / ');o.contractor.st='ok';o.loc.v=pm.area.split('\n')[0].replace(/\.$/,'');o.loc.st='ok';
+ const o=p.info;o.date.day=pday(p);o.date.v='';
+ if(pm){o.contractor.main=pm.main;o.contractor.sub=pm.sub&&pm.sub!==pm.main?pm.sub:'';o.contractor.st='ok';o.loc.v=pm.area.split('\n')[0].replace(/\.$/,'');o.loc.st='ok';
   o.member.sel=MEM.filter(t=>MEMK[t].test(pm.content));if(pm.wt)o.member.wt=pm.wt.replace(' t',' t（許可單）')}
  S.ptps[p.id]=p;S.cur=p.id;S.tab='info';S.stage=0;closeSheet();touch(p,true);render();window.scrollTo(0,0)}
 
@@ -407,7 +414,7 @@ function renderTop(){const p=P(),sync=S.mode==='cloud'?'<span class="chip c-mute
  if(!p){$('#top').innerHTML=`<div class="ttl"><h1>鋼構吊裝 PTP</h1><div class="sub">作業前危害辨識・吊裝劇本排練</div></div>${sync}`;return}
  const s=status(p),hl=p.info.health.list.filter(m=>m.disp!=='停止作業・替換').length;
  $('#top').innerHTML=`<button class="tb" data-a="home" aria-label="回清單">‹<span class="tx"> 清單</span></button>
- <div class="ttl"><h1>${esc(pTitle(p))}</h1><div class="sub">${esc([p.permit&&('單號 '+p.permit.no),p.info.contractor.v,p.info.date.v].filter(Boolean).join('・'))}</div></div>
+ <div class="ttl"><h1>${esc(pTitle(p))}</h1><div class="sub">${esc([p.permit&&('單號 '+p.permit.no),conT(p),dateT(p)].filter(Boolean).join('・'))}</div></div>
  ${hl?`<span class="chip c-warn">身心列管 ${hl}</span>`:''}<span class="chip ${s.c}">${esc(s.l)}</span>`}
 function renderNav(){const p=P();if(!p){$('#nav').innerHTML='';return}
  const i=infoStats(p),v=p.stages.filter(s=>s.st==='V').length,o=p.hz.filter(h=>h.status!=='done').length,g=gates(p),gn=g.filter(x=>x.ok).length;
@@ -422,7 +429,7 @@ function vHome(){const L=Object.values(S.ptps).sort((a,b)=>(b.updatedAt||0)-(a.u
  <span class="hint">${S.mode==='cloud'?'資料已雲端同步':'資料只存在這台裝置的瀏覽器，請定期匯出備份'}</span></div>
  ${L.length?`<div class="plist">${L.map(p=>{const s=status(p),o=p.hz.filter(h=>h.status!=='done').length,g=gates(p),pct=Math.round(g.filter(x=>x.ok).length/g.length*100);
   return`<button class="pc" data-a="open" data-v="${esc(p.id)}"><div class="chips"><span class="chip ${s.c==='c-mute'?'c-line':s.c}">${esc(s.l)}</span>${o?`<span class="chip c-line">危害追蹤 ${o}</span>`:''}</div>
-  <h4>${esc(pTitle(p))}</h4><div class="hint">${esc([p.info.date.v,p.info.contractor.v].filter(Boolean).join('・'))}</div><div class="hint">${esc(p.info.member.v)}</div><div class="bar"><i style="width:${pct}%"></i></div></button>`}).join('')}</div>`
+  <h4>${esc(pTitle(p))}</h4><div class="hint">${esc([dateT(p),conT(p)].filter(Boolean).join('・'))}</div><div class="hint">${esc(p.info.member.v)}</div><div class="bar"><i style="width:${pct}%"></i></div></button>`}).join('')}</div>`
  :`<div class="empty"><b>還沒有 PTP</b><br>匯入當日作業許可單 CSV，選一筆吊掛作業即可帶入承攬商、區域、操作手與指揮手。</div>`}`}
 
 /* 01 基本資訊 */
@@ -441,6 +448,11 @@ function cans(k,mode,sub,list){return`<div class="chips cans">${list.map(([o,on]
 function itemRow(p,it){const x=p.info[it.k],opts=typeof it.o==='function'?it.o(p):(it.o||[]);let b='';
  const note=(ph,v)=>`<input type="text" class="note" value="${esc(v===undefined?x.v:v)}" data-f="info.${it.k}.v" placeholder="${ph}">`;
  if(it.t==='one')b=(opts.length?cans(it.k,'one','v',opts.map(o=>[o,x.v===o])):'')+note(opts.length?'沒有合適的就自行填寫':'請填寫',opts.includes(x.v)?'':x.v);
+ else if(it.t==='time')b=(p.permit?`<div class="ro">${esc(x.day)}<span class="hint">（許可單）</span></div>`:`<input type="text" class="note" value="${esc(x.day)}" data-f="info.date.day" placeholder="日期，例：${ymd()}">`)
+  +`<div class="sub">作業時段</div>`+cans(it.k,'one','v',opts.map(o=>[o,x.v===o]))+note('或自行填寫，例：07:30–16:30',opts.includes(x.v)?'':x.v);
+ else if(it.t==='pair')b=p.permit?`<div class="ro">主承商　${esc(x.main)}${x.sub?`<br>次承商　${esc(x.sub)}`:''}</div>`
+  :`<div class="mini"><input type="text" value="${esc(x.main)}" data-f="info.contractor.main" placeholder="主承商"><input type="text" value="${esc(x.sub)}" data-f="info.contractor.sub" placeholder="次承商"></div>`;
+ else if(it.t==='fixed')b=p.permit?`<div class="ro">${esc(x.v)}</div>`:note('請填寫作業位置');
  else if(it.t==='spec'){const cw=WT.includes(x.wt)?'':x.wt,cl=LEN.includes(x.len)?'':x.len;
   b=`<div class="sub">構件類型（可複選）</div>${cans(it.k,'multi','sel',MEM.map(o=>[o,x.sel.includes(o)]))}
   <div class="sub">最大重量</div>${cans(it.k,'one','wt',WT.map(o=>[o,x.wt===o]))}<input type="text" class="note" value="${esc(cw)}" data-f="info.member.wt" placeholder="或自行填寫，例：6.8 t">
@@ -577,7 +589,7 @@ async function saveFile(name,data,mime){if(DL)return DL.save({filename:name,data
  const a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);return{status:'saved'}}
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`};
 function summary(p){const g=gates(p),s=status(p);
- return[`【鋼構吊裝 PTP】${pTitle(p)}`,`日期：${p.info.date.v}`,`承攬商：${p.info.contractor.v}`,p.permit?`許可單：${p.permit.no}（${p.permit.fac}）`:'',`構件：${val(p,ITEMS.find(i=>i.k==='member'))}`,`狀態：${s.l}${p.rel.at?'（'+p.rel.by+' '+fmt(p.rel.at)+'）':''}`,
+ return[`【鋼構吊裝 PTP】${pTitle(p)}`,`日期：${dateT(p)}`,`主承商／次承商：${val(p,ITEMS[1])}`,p.permit?`許可單：${p.permit.no}（${p.permit.fac}）`:'',`構件：${val(p,ITEMS.find(i=>i.k==='member'))}`,`狀態：${s.l}${p.rel.at?'（'+p.rel.by+' '+fmt(p.rel.at)+'）':''}`,
  `身心：${val(p,ITEMS.find(i=>i.k==='health'))}`,`劇本：${p.stages.map((x,i)=>`${i+1}${x.st||'-'}`).join(' ')}`,
  `危害 ${p.hz.length} 項（未排除 ${p.hz.filter(h=>h.status!=='done').length}）`,...p.hz.map(h=>`  #${hzNo(p,h)} [${SEV[h.sev]}] ${h.title}｜${h.measure||'待訂對策'}｜${h.owner||'未指派'}｜${h.status==='done'?'已排除':'未排除'}`),
  '放行條件：',...g.map(x=>`  ${x.ok?'✓':'✕'} ${x.t}（${x.d}）`),...p.revs.map((r,k)=>`修訂${k+1} ${fmt(r.at)}：${r.why.join('、')}｜${r.measure}`)].filter(Boolean).join('\n')}
